@@ -122,6 +122,7 @@
       '<button type="button" class="btn btn-outline" id="lead-send-email">' + esc(t("quiz.lead.sendEmail")) + "</button>" +
       "</div>" +
       '<p class="lead-status" id="lead-status" role="status"></p>' +
+      '<div id="lead-email-fallback"></div>' +
       "</div>"
     );
   }
@@ -153,19 +154,89 @@
       : "";
   }
 
+  /* mailto: only works when the device has a mail app registered, so the
+     link is opened through a real anchor AND a browser-email fallback is
+     always offered underneath. */
+  function openMailto(url) {
+    var a = document.createElement("a");
+    a.href = url;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+  }
+
+  function gmailComposeURL(to, subject, body) {
+    return "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(to) +
+      "&su=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+  }
+
+  function copyText(text, done) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { legacyCopy(text, done); });
+        return;
+      } catch (e) { /* fall through */ }
+    }
+    legacyCopy(text, done);
+  }
+  function legacyCopy(text, done) {
+    var ta = el("lead-fallback-text");
+    if (!ta) { done(false); return; }
+    try {
+      ta.removeAttribute("readonly");
+      ta.select();
+      var ok = document.execCommand("copy");
+      ta.setAttribute("readonly", "readonly");
+      done(!!ok);
+    } catch (e) { done(false); }
+  }
+
+  function showEmailFallback(msg, subject) {
+    var box = el("lead-email-fallback");
+    if (!box) return;
+    var to = window.RDK_CONFIG.email;
+    var full = "To: " + to + "\nSubject: " + subject + "\n\n" + msg;
+    box.innerHTML =
+      '<div class="lead-fallback">' +
+      "<p><strong>" + esc(t("quiz.lead.mailFailTitle")) + "</strong> " +
+      esc(t("quiz.lead.mailFailNote")) + "</p>" +
+      '<textarea id="lead-fallback-text" readonly rows="7">' + esc(full) + "</textarea>" +
+      '<div class="lead-actions">' +
+      '<a class="btn btn-primary" target="_blank" rel="noopener" href="' +
+      esc(gmailComposeURL(to, subject, msg)) + '">' + esc(t("quiz.lead.openGmail")) + "</a>" +
+      '<button type="button" class="btn btn-outline" id="lead-copy">' + esc(t("quiz.lead.copy")) + "</button>" +
+      "</div>" +
+      '<p class="lead-status" id="lead-copy-status" role="status"></p>' +
+      "</div>";
+
+    el("lead-copy").addEventListener("click", function () {
+      copyText(full, function (ok) {
+        var st = el("lead-copy-status");
+        st.textContent = ok ? t("quiz.lead.copied") : t("quiz.lead.copyFail");
+        st.className = "lead-status " + (ok ? "is-ok" : "is-bad");
+      });
+    });
+  }
+
   function submitQuote(channel) {
     var errs = validateLead();
     showErrors(errs);
+    var fb = el("lead-email-fallback");
+    if (fb) fb.innerHTML = "";
     if (Object.keys(errs).length) { setStatus(t("quiz.lead.bad"), "is-bad"); return; }
     var msg = quoteMessage();
     if (channel === "wa") {
       window.open(window.rdkWhatsApp(msg), "_blank", "noopener");
       setStatus(t("quiz.lead.ok"), "is-ok");
     } else {
-      window.location.href = "mailto:" + window.RDK_CONFIG.email +
-        "?subject=" + encodeURIComponent(t("quiz.lead.subject")) +
+      var subject = t("quiz.lead.subject");
+      var url = "mailto:" + window.RDK_CONFIG.email +
+        "?subject=" + encodeURIComponent(subject) +
         "&body=" + encodeURIComponent(msg);
+      openMailto(url);
       setStatus(t("quiz.lead.okEmail"), "is-ok");
+      showEmailFallback(msg, subject);
     }
   }
 
@@ -180,6 +251,8 @@
       input.addEventListener("input", function () {
         lead[map[id]] = input.value;
         input.classList.remove("is-bad");
+        var fb = el("lead-email-fallback");
+        if (fb) fb.innerHTML = "";
         updateLeadLinks();
       });
     });

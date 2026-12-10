@@ -599,3 +599,17 @@ p { margin: 0 0 1em; }
 }
 #cookie-notice .cookie-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
 #cookie-notice .btn { white-space: nowrap; }
+
+/* ---------- quotation email fallback ---------- */
+.lead-fallback {
+  margin-top: 1.1rem; padding: 1rem;
+  border: 1.5px dashed var(--line); border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+}
+.lead-fallback p { margin: 0 0 .7rem; font-size: .88rem; }
+.lead-fallback textarea {
+  width: 100%; padding: .7rem .9rem; font: 500 .84rem var(--font);
+  border: 1.5px solid var(--line); border-radius: var(--radius-sm);
+  color: var(--ink); background: #fff; resize: vertical;
+}
+.lead-fallback .lead-actions { margin-top: .8rem; }
