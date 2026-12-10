@@ -16,56 +16,177 @@
 
   var step = 0;
   var answers = {};
-  var lead = { name: "", contact: "" };
+  var lead = { company: "", name: "", location: "", phone: "", email: "", product: "" };
   var el = function (id) { return document.getElementById(id); };
 
-  /* optional lead details appended to every booking message */
+  function emailOk(v) { return /^\S+@\S+\.\S+$/.test(String(v).trim()); }
+  function phoneDigits(v) { return String(v).replace(/\D/g, ""); }
+
+  /* "pkg:sme" / "course:cpr-aed-bls" -> localised name */
+  function productLabel(key) {
+    if (!key) return "";
+    var p = String(key).split(":");
+    var list = p[0] === "pkg" ? window.RDK.packages : window.RDK.courses;
+    var item = list.filter(function (o) { return o.id === p[1]; })[0];
+    return item ? bi(item.name) : "";
+  }
+
+  function validateLead() {
+    var errs = {};
+    if (lead.name.trim().length < 2) errs.name = t("quiz.lead.errName");
+    if (lead.location.trim().length < 2) errs.location = t("quiz.lead.errLocation");
+    var d = phoneDigits(lead.phone);
+    if (lead.phone.trim() && (d.length < 9 || d.length > 15)) errs.phone = t("quiz.lead.errPhone");
+    if (lead.email.trim() && !emailOk(lead.email)) errs.email = t("quiz.lead.errEmail");
+    if (!d.length && !emailOk(lead.email)) errs.contact = t("quiz.lead.errContact");
+    return errs;
+  }
+  function leadValid() { return Object.keys(validateLead()).length === 0; }
+
+  /* details appended to the booking buttons on the result cards */
   function leadSuffix() {
-    var parts = [];
-    if (lead.name) parts.push(lead.name);
-    if (lead.contact) parts.push(lead.contact);
-    return parts.length ? "\n\n— " + parts.join(" · ") : "";
+    if (!leadValid()) return "";
+    var sw = lang() === "sw";
+    var out = [""];
+    out.push((sw ? "Nukuu: " : "Quote: ") + productLabel(lead.product));
+    if (lead.company.trim()) out.push((sw ? "Kampuni: " : "Company: ") + lead.company.trim());
+    out.push((sw ? "Jina: " : "Name: ") + lead.name.trim());
+    out.push((sw ? "Mahali: " : "Location: ") + lead.location.trim());
+    if (lead.phone.trim()) out.push((sw ? "Simu: " : "Phone: ") + lead.phone.trim());
+    if (lead.email.trim()) out.push((sw ? "Barua pepe: " : "Email: ") + lead.email.trim());
+    return "\n" + out.join("\n");
   }
-  function leadValid() {
-    var c = lead.contact.trim();
-    var emailOk = /^\S+@\S+\.\S+$/.test(c);
-    var digits = c.replace(/\D/g, "");
-    var phoneOk = digits.length >= 9 && digits.length <= 15;
-    return { contact: emailOk || phoneOk, name: lead.name.trim().length >= 2 };
-  }
+
   function updateLeadLinks() {
     var links = document.querySelectorAll("a.lead-aware");
-    var ok = leadValid();
-    var use = ok.contact && ok.name;
     for (var i = 0; i < links.length; i++) {
       var base = links[i].getAttribute("data-base") || "";
-      links[i].href = window.rdkWhatsApp(use ? base + leadSuffix() : base);
-    }
-    var status = el("lead-status");
-    if (status) {
-      if (!lead.name && !lead.contact) { status.textContent = ""; status.className = "lead-status"; }
-      else if (use) { status.textContent = t("quiz.lead.ok"); status.className = "lead-status is-ok"; }
-      else { status.textContent = t("quiz.lead.bad"); status.className = "lead-status is-bad"; }
+      links[i].href = window.rdkWhatsApp(base + leadSuffix());
     }
   }
+
+  /* the quotation request itself */
+  function quoteMessage() {
+    var sw = lang() === "sw";
+    var out = [sw ? "Habari RDK! Naomba nukuu ya bei." : "Hello RDK! I would like a quotation.", ""];
+    out.push((sw ? "Kozi/Pakeji: " : "Course/Package: ") + (productLabel(lead.product) || "-"));
+    if (lead.company.trim()) out.push((sw ? "Kampuni: " : "Company: ") + lead.company.trim());
+    out.push((sw ? "Jina kamili: " : "Full name: ") + lead.name.trim());
+    out.push((sw ? "Mahali pa mafunzo: " : "Training location: ") + lead.location.trim());
+    if (lead.phone.trim()) out.push((sw ? "Simu: " : "Phone: ") + lead.phone.trim());
+    if (lead.email.trim()) out.push((sw ? "Barua pepe: " : "Email: ") + lead.email.trim());
+    out.push("");
+    out.push(sw ? "(Kutoka kipimo: Mafunzo yapi yanakufaa?)" : "(From the Find Your Training quiz)");
+    return out.join("\n");
+  }
+
+  function fieldHTML(id, key, value, type, autocomplete, full) {
+    return '<div class="lead-field' + (full ? " is-full" : "") + '">' +
+      '<label for="' + id + '">' + esc(t(key)) + "</label>" +
+      '<input type="' + type + '" id="' + id + '" autocomplete="' + autocomplete +
+      '" value="' + esc(value || "") + '">' +
+      "</div>";
+  }
+
   function leadBoxHTML() {
+    var opts =
+      '<optgroup label="' + esc(t("quiz.lead.packages")) + '">' +
+      window.RDK.packages.map(function (p) {
+        var k = "pkg:" + p.id;
+        return '<option value="' + esc(k) + '"' + (lead.product === k ? " selected" : "") + ">" +
+          esc(bi(p.name)) + " — " + window.RDK.price(p.price) + "</option>";
+      }).join("") + "</optgroup>" +
+      '<optgroup label="' + esc(t("quiz.lead.courses")) + '">' +
+      window.RDK.courses.filter(function (c) { return !c.hidden; }).map(function (c) {
+        var k = "course:" + c.id;
+        return '<option value="' + esc(k) + '"' + (lead.product === k ? " selected" : "") + ">" +
+          esc(bi(c.name)) + " — " + window.RDK.price(c.price) + "</option>";
+      }).join("") + "</optgroup>";
+
     return (
-      '<div class="card lead-box">' +
+      '<div class="card lead-box" id="lead-form">' +
       "<h4>" + esc(t("quiz.lead.title")) + "</h4>" +
-      '<p class="muted" style="font-size:.86rem;">' + esc(t("quiz.lead.note")) + "</p>" +
-      '<div class="lead-fields">' +
-      '<input type="text" id="lead-name" placeholder="' + esc(t("quiz.lead.name")) + '" autocomplete="name" value="' + esc(lead.name) + '">' +
-      '<input type="text" id="lead-contact" placeholder="' + esc(t("quiz.lead.contact")) + '" autocomplete="email" value="' + esc(lead.contact) + '">' +
+      '<p class="muted" style="font-size:.88rem;">' + esc(t("quiz.lead.note")) + "</p>" +
+      '<div class="lead-grid">' +
+      fieldHTML("lead-company", "quiz.lead.company", lead.company, "text", "organization") +
+      fieldHTML("lead-name", "quiz.lead.name", lead.name, "text", "name") +
+      fieldHTML("lead-location", "quiz.lead.location", lead.location, "text", "street-address", true) +
+      fieldHTML("lead-phone", "quiz.lead.phone", lead.phone, "tel", "tel") +
+      fieldHTML("lead-email", "quiz.lead.email", lead.email, "email", "email") +
+      '<div class="lead-field is-full"><label for="lead-product">' + esc(t("quiz.lead.product")) +
+      '</label><select id="lead-product">' + opts + "</select></div>" +
+      "</div>" +
+      '<div class="lead-errors" id="lead-errors" role="alert"></div>' +
+      '<div class="lead-actions">' +
+      '<button type="button" class="btn btn-accent" id="lead-send-wa">' + esc(t("quiz.lead.sendWa")) + "</button>" +
+      '<button type="button" class="btn btn-outline" id="lead-send-email">' + esc(t("quiz.lead.sendEmail")) + "</button>" +
       "</div>" +
       '<p class="lead-status" id="lead-status" role="status"></p>' +
       "</div>"
     );
   }
+
+  function setStatus(msg, cls) {
+    var s = el("lead-status");
+    if (!s) return;
+    s.textContent = msg || "";
+    s.className = "lead-status" + (cls ? " " + cls : "");
+  }
+
+  function showErrors(errs) {
+    var ids = { name: "lead-name", location: "lead-location", phone: "lead-phone", email: "lead-email" };
+    ["lead-name", "lead-location", "lead-phone", "lead-email"].forEach(function (id) {
+      var i = el(id); if (i) i.classList.remove("is-bad");
+    });
+    var box = el("lead-errors");
+    var msgs = [];
+    Object.keys(errs).forEach(function (k) {
+      if (ids[k]) { var i = el(ids[k]); if (i) i.classList.add("is-bad"); }
+      if (k === "contact") {
+        if (el("lead-phone")) el("lead-phone").classList.add("is-bad");
+        if (el("lead-email")) el("lead-email").classList.add("is-bad");
+      }
+      msgs.push(errs[k]);
+    });
+    if (box) box.innerHTML = msgs.length
+      ? "<ul>" + msgs.map(function (m) { return "<li>" + esc(m) + "</li>"; }).join("") + "</ul>"
+      : "";
+  }
+
+  function submitQuote(channel) {
+    var errs = validateLead();
+    showErrors(errs);
+    if (Object.keys(errs).length) { setStatus(t("quiz.lead.bad"), "is-bad"); return; }
+    var msg = quoteMessage();
+    if (channel === "wa") {
+      window.open(window.rdkWhatsApp(msg), "_blank", "noopener");
+      setStatus(t("quiz.lead.ok"), "is-ok");
+    } else {
+      window.location.href = "mailto:" + window.RDK_CONFIG.email +
+        "?subject=" + encodeURIComponent(t("quiz.lead.subject")) +
+        "&body=" + encodeURIComponent(msg);
+      setStatus(t("quiz.lead.okEmail"), "is-ok");
+    }
+  }
+
   function wireLeadBox() {
-    var n = el("lead-name"), c = el("lead-contact");
-    if (!n || !c) return;
-    n.addEventListener("input", function () { lead.name = n.value; updateLeadLinks(); });
-    c.addEventListener("input", function () { lead.contact = c.value; updateLeadLinks(); });
+    var map = {
+      "lead-company": "company", "lead-name": "name", "lead-location": "location",
+      "lead-phone": "phone", "lead-email": "email"
+    };
+    Object.keys(map).forEach(function (id) {
+      var input = el(id);
+      if (!input) return;
+      input.addEventListener("input", function () {
+        lead[map[id]] = input.value;
+        input.classList.remove("is-bad");
+        updateLeadLinks();
+      });
+    });
+    var prod = el("lead-product");
+    if (prod) prod.addEventListener("change", function () { lead.product = prod.value; updateLeadLinks(); });
+    el("lead-send-wa").addEventListener("click", function () { submitQuote("wa"); });
+    el("lead-send-email").addEventListener("click", function () { submitQuote("email"); });
   }
 
   function t(k) { return window.t ? window.t(k) : k; }
@@ -197,8 +318,12 @@
   function renderResults() {
     var ranked = scoreCourses();
     var pkg = answers.audience !== "personal" ? bestPackage() : null;
+    /* pre-select the recommended package/course in the quotation form */
+    if (!lead.product) lead.product = pkg ? "pkg:" + pkg.id : "course:" + ranked[0].course.id;
     var html = '<h2 class="quiz-q">' + esc(t("quiz.results.title")) + "</h2>" +
-      '<p class="muted" style="margin-top:-.6rem;">' + esc(t("quiz.results.sub")) + "</p>";
+      '<p class="muted" style="margin-top:-.6rem;">' + esc(t("quiz.results.sub")) + "</p>" +
+      '<div class="quiz-result-actions"><a class="btn btn-accent" href="#lead-form">' +
+      esc(t("quiz.lead.title")) + "</a></div>";
 
     if (pkg) {
       var perHead = answers.role === "industrial" ? null : Math.round(pkg.price / (pkg.group || 1));
@@ -247,7 +372,9 @@
     el("quiz-body").innerHTML = html;
     wireLeadBox();
     el("quiz-restart").addEventListener("click", function () {
-      step = 0; answers = {}; lead = { name: "", contact: "" }; renderQuestion();
+      step = 0; answers = {};
+      lead = { company: "", name: "", location: "", phone: "", email: "", product: "" };
+      renderQuestion();
     });
     document.dispatchEvent(new CustomEvent("rdk:quiz-result", { detail: { top: ranked[0].course.id } }));
   }

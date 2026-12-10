@@ -479,17 +479,30 @@ p { margin: 0 0 1em; }
   outline: 3px solid rgba(59, 131, 196, .3); border-color: var(--brand);
 }
 
-/* ---------- quiz lead capture ---------- */
-.lead-box { margin-top: 1.6rem; border-style: dashed; }
+/* ---------- quiz quotation form ---------- */
+.lead-box { margin-top: 1.6rem; }
 .lead-box h4 { margin-bottom: .3em; }
-.lead-fields { display: grid; gap: .7rem; }
-@media (min-width: 560px) { .lead-fields { grid-template-columns: 1fr 1.4fr; } }
-.lead-fields input {
+.lead-grid { display: grid; gap: .9rem; margin-top: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 640px) {
+  .lead-grid { grid-template-columns: 1fr 1fr; }
+  .lead-field.is-full { grid-column: 1 / -1; }
+}
+.lead-field { display: flex; flex-direction: column; gap: .35rem; }
+.lead-field label { font-size: .8rem; font-weight: 700; color: var(--ink-soft); }
+.lead-field input, .lead-field select {
   width: 100%; padding: .7rem .9rem; font: 500 .92rem var(--font);
   border: 1.5px solid var(--line); border-radius: var(--radius-sm);
   color: var(--ink); background: #fff;
 }
-.lead-fields input:focus { outline: 3px solid rgba(59, 131, 196, .3); border-color: var(--brand); }
+.lead-field select { cursor: pointer; }
+.lead-field input:focus, .lead-field select:focus {
+  outline: 3px solid rgba(59, 131, 196, .3); border-color: var(--brand);
+}
+.lead-field input.is-bad { border-color: var(--danger); background: #FDF3F2; }
+.lead-errors { color: var(--danger); font-size: .85rem; font-weight: 600; }
+.lead-errors ul { margin: .7rem 0 0; padding-left: 1.1rem; }
+.lead-errors li { margin-bottom: .2rem; }
+.lead-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.1rem; }
 .lead-status { font-size: .84rem; margin: .6rem 0 0; min-height: 1.1em; }
 .lead-status.is-ok { color: var(--accent); font-weight: 600; }
 .lead-status.is-bad { color: var(--danger); font-weight: 600; }
