@@ -22,13 +22,38 @@
   function emailOk(v) { return /^\S+@\S+\.\S+$/.test(String(v).trim()); }
   function phoneDigits(v) { return String(v).replace(/\D/g, ""); }
 
-  /* "pkg:sme" / "course:cpr-aed-bls" -> localised name */
-  function productLabel(key) {
-    if (!key) return "";
+  /* "pkg:sme" / "course:cpr-aed-bls" -> the catalogue entry */
+  function productItem(key) {
+    if (!key) return null;
     var p = String(key).split(":");
-    var list = p[0] === "pkg" ? window.RDK.packages : window.RDK.courses;
-    var item = list.filter(function (o) { return o.id === p[1]; })[0];
-    return item ? bi(item.name) : "";
+    var isPkg = p[0] === "pkg";
+    var list = isPkg ? window.RDK.packages : window.RDK.courses;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === p[1]) return { item: list[i], isPkg: isPkg };
+    }
+    return null;
+  }
+
+  function productLabel(key) {
+    var o = productItem(key);
+    return o ? bi(o.item.name) : "";
+  }
+
+  /* name + amount (and unit), used in the quotation message */
+  function productSummary(key) {
+    var o = productItem(key);
+    if (!o) return "";
+    var sw = lang() === "sw";
+    var name = bi(o.item.name);
+    if (!name) return "";
+    var amount = window.RDK.price(o.item.price) + (o.item.priceNote ? "+" : "");
+    if (o.isPkg) {
+      var unit = o.item.group
+        ? (sw ? "hadi watu " + o.item.group : "up to " + o.item.group + " people")
+        : bi(o.item.audience);
+      return name + " — " + amount + (unit ? " (" + unit + ")" : "");
+    }
+    return name + " — " + amount + " " + t("misc.perPerson");
   }
 
   function validateLead() {
@@ -48,7 +73,7 @@
     if (!leadValid()) return "";
     var sw = lang() === "sw";
     var out = [""];
-    out.push((sw ? "Nukuu: " : "Quote: ") + productLabel(lead.product));
+    out.push((sw ? "Nukuu: " : "Quote: ") + productSummary(lead.product));
     if (lead.company.trim()) out.push((sw ? "Kampuni: " : "Company: ") + lead.company.trim());
     out.push((sw ? "Jina: " : "Name: ") + lead.name.trim());
     out.push((sw ? "Mahali: " : "Location: ") + lead.location.trim());
@@ -69,7 +94,7 @@
   function quoteMessage() {
     var sw = lang() === "sw";
     var out = [sw ? "Habari RDK! Naomba nukuu ya bei." : "Hello RDK! I would like a quotation.", ""];
-    out.push((sw ? "Kozi/Pakeji: " : "Course/Package: ") + (productLabel(lead.product) || "-"));
+    out.push((sw ? "Kozi/Pakeji: " : "Course/Package: ") + (productSummary(lead.product) || "-"));
     if (lead.company.trim()) out.push((sw ? "Kampuni: " : "Company: ") + lead.company.trim());
     out.push((sw ? "Jina kamili: " : "Full name: ") + lead.name.trim());
     out.push((sw ? "Mahali pa mafunzo: " : "Training location: ") + lead.location.trim());
