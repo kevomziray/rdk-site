@@ -308,8 +308,10 @@
         return "<li>" + esc(t("quiz.why." + w)) + "</li>";
       }).join("") + "</ul>" : '<p class="muted" style="font-size:.9rem;margin-top:.5rem;">' + esc(bi(c.audience)) + "</p>") +
       '<div class="quiz-result-actions">' +
-      '<a class="btn lead-aware ' + (best ? "btn-accent" : "btn-primary") + '" target="_blank" rel="noopener" data-base="' + esc(msg) + '" href="' +
-      window.rdkWhatsApp(msg + leadSuffix()) + '">' + esc(t("cta.book")) + "</a>" +
+      (best
+        ? '<a class="btn btn-accent" href="#lead-form">' + esc(t("packages.cta")) + "</a>"
+        : '<a class="btn btn-primary lead-aware" target="_blank" rel="noopener" data-base="' + esc(msg) + '" href="' +
+          window.rdkWhatsApp(msg + leadSuffix()) + '">' + esc(t("cta.book")) + "</a>") +
       (best ? '<a class="btn btn-outline" href="training.html">' + esc(t("quiz.results.allCourses")) + "</a>" : "") +
       "</div></div>"
     );
@@ -321,9 +323,7 @@
     /* pre-select the recommended package/course in the quotation form */
     if (!lead.product) lead.product = pkg ? "pkg:" + pkg.id : "course:" + ranked[0].course.id;
     var html = '<h2 class="quiz-q">' + esc(t("quiz.results.title")) + "</h2>" +
-      '<p class="muted" style="margin-top:-.6rem;">' + esc(t("quiz.results.sub")) + "</p>" +
-      '<div class="quiz-result-actions"><a class="btn btn-accent" href="#lead-form">' +
-      esc(t("quiz.lead.title")) + "</a></div>";
+      '<p class="muted" style="margin-top:-.6rem;">' + esc(t("quiz.results.sub")) + "</p>";
 
     if (pkg) {
       var perHead = answers.role === "industrial" ? null : Math.round(pkg.price / (pkg.group || 1));
@@ -338,11 +338,7 @@
         (pkg.group ? "<li>≈ " + window.RDK.price(perHead) + " / " + esc(t("misc.perPerson")) + "</li>" : "") +
         "</ul>" +
         '<div class="quiz-result-actions">' +
-        '<a class="btn btn-accent lead-aware" target="_blank" rel="noopener" data-base="' +
-        esc((lang() === "sw" ? "Habari RDK! Naomba bei ya pakeji: " : "Hello RDK! Quote request for: ") + bi(pkg.name)) +
-        '" href="' +
-        window.rdkWhatsApp((lang() === "sw" ? "Habari RDK! Naomba bei ya pakeji: " : "Hello RDK! Quote request for: ") + bi(pkg.name) + leadSuffix()) +
-        '">' + esc(t("packages.cta")) + "</a></div></div>";
+        '<a class="btn btn-accent" href="#lead-form">' + esc(t("packages.cta")) + "</a></div></div>";
 
       html += '<h3 style="margin-top:1.4rem;">' + esc(t("quiz.results.alternatives")) + "</h3>";
       html += '<div class="card-grid">' + ranked.slice(0, 2).map(function (r) {
